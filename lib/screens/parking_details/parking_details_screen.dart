@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_dimensions.dart';
 import '../../core/localization/localization_extension.dart';
 import '../../core/localization/parking_localizations.dart';
-import '../../core/theme/app_colors.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/parking.dart';
 import '../../providers/app_state.dart';
@@ -17,9 +16,14 @@ import '../../widgets/surface_card.dart';
 import '../booking/booking_screen.dart';
 
 class ParkingDetailsScreen extends StatelessWidget {
-  const ParkingDetailsScreen({super.key, required this.parking});
+  const ParkingDetailsScreen({
+    super.key,
+    required this.parking,
+    this.includeSearchDestination = false,
+  });
 
   final Parking parking;
+  final bool includeSearchDestination;
 
   void _goToTab(BuildContext context, int index) {
     AppScope.of(context, listen: false).setTab(index);
@@ -130,12 +134,14 @@ class ParkingDetailsScreen extends StatelessWidget {
                       width: 44,
                       height: 44,
                       decoration: BoxDecoration(
-                        color: AppColors.softGreen,
+                        color: Theme.of(context).colorScheme.secondaryContainer,
                         borderRadius: BorderRadius.circular(17),
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.navigation_rounded,
-                        color: AppColors.green,
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.onSecondaryContainer,
                       ),
                     ),
                   ],
@@ -246,7 +252,10 @@ class ParkingDetailsScreen extends StatelessWidget {
                     ? null
                     : () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
-                          builder: (_) => BookingScreen(parking: parking),
+                          builder: (_) => BookingScreen(
+                            parking: parking,
+                            includeSearchDestination: includeSearchDestination,
+                          ),
                         ),
                       ),
               ),
@@ -365,7 +374,9 @@ class _Amenity extends StatelessWidget {
     opacity: enabled ? 1 : .35,
     child: Container(
       decoration: BoxDecoration(
-        color: green ? AppColors.softGreen : AppColors.softBlue,
+        color: green
+            ? Theme.of(context).colorScheme.secondaryContainer
+            : Theme.of(context).colorScheme.primaryContainer,
         borderRadius: BorderRadius.circular(18),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
@@ -374,7 +385,9 @@ class _Amenity extends StatelessWidget {
         children: [
           Icon(
             icon,
-            color: green ? AppColors.green : AppColors.primary,
+            color: green
+                ? Theme.of(context).colorScheme.onSecondaryContainer
+                : Theme.of(context).colorScheme.onPrimaryContainer,
             size: 27,
           ),
           const SizedBox(height: 3),
@@ -385,11 +398,13 @@ class _Amenity extends StatelessWidget {
                 label,
                 maxLines: 2,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontWeight: FontWeight.w800,
                   fontSize: 11,
                   height: 1.05,
-                  color: AppColors.navy,
+                  color: green
+                      ? Theme.of(context).colorScheme.onSecondaryContainer
+                      : Theme.of(context).colorScheme.onPrimaryContainer,
                 ),
               ),
             ),

@@ -436,6 +436,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get displaySubtitle => 'Mode clair ou sombre';
 
   @override
+  String get appearance => 'Apparence';
+
+  @override
+  String get themeSystem => 'Système';
+
+  @override
   String get themeLight => 'Clair';
 
   @override
@@ -796,6 +802,9 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get gpsOffMapFallback =>
       'Le GPS est désactivé. La carte utilise la position de repli manuelle.';
+
+  @override
+  String get gpsStatusInactive => 'Inactif';
 
   @override
   String get gpsStatusActive => 'Actif';

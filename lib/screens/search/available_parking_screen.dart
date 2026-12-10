@@ -383,7 +383,10 @@ class _AvailableParkingBody extends StatelessWidget {
                     recommended: parking.id == recommendedId,
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
-                        builder: (_) => ParkingDetailsScreen(parking: parking),
+                        builder: (_) => ParkingDetailsScreen(
+                          parking: parking,
+                          includeSearchDestination: showBack,
+                        ),
                       ),
                     ),
                   ),

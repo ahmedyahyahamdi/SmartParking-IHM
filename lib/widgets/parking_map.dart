@@ -22,7 +22,10 @@ class ParkingMap extends StatelessWidget {
     height: height,
     decoration: BoxDecoration(
       borderRadius: BorderRadius.circular(26),
-      border: Border.all(color: Colors.white, width: 4),
+      border: Border.all(
+        color: Theme.of(context).colorScheme.surface,
+        width: 4,
+      ),
       boxShadow: [
         BoxShadow(
           color: AppColors.primary.withValues(alpha: .13),
@@ -36,7 +39,14 @@ class ParkingMap extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          Image.asset('assets/images/city_map.png', fit: BoxFit.cover),
+          Image.asset(
+            'assets/images/city_map.png',
+            fit: BoxFit.cover,
+            color: Theme.of(context).brightness == Brightness.dark
+                ? Colors.black.withValues(alpha: .45)
+                : null,
+            colorBlendMode: BlendMode.darken,
+          ),
           if (showRoute) const CustomPaint(painter: _RoutePainter()),
           if (!singleParking && !showRoute) ...[
             if (parkings == null) ...[

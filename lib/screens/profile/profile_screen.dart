@@ -322,26 +322,42 @@ class ProfileScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 5),
-            _SettingsTile(
-              icon: Icons.light_mode_outlined,
-              title: l10n.display,
-              subtitle: l10n.displaySubtitle,
-              greenIcon: true,
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
+            SurfaceCard(
+              padding: const EdgeInsets.all(12),
+              radius: 20,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _ChoicePill(
-                    label: l10n.themeLight,
-                    selected: !profile.darkMode,
-                    onTap: () =>
-                        state.updateProfile(profile.copyWith(darkMode: false)),
+                  _SettingHeading(
+                    icon: Icons.light_mode_outlined,
+                    label: l10n.appearance,
+                    green: true,
+                    compact: true,
                   ),
-                  const SizedBox(width: 6),
-                  _ChoicePill(
-                    label: l10n.themeDark,
-                    selected: profile.darkMode,
-                    onTap: () =>
-                        state.updateProfile(profile.copyWith(darkMode: true)),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      for (final mode in AppearanceMode.values) ...[
+                        if (mode != AppearanceMode.system)
+                          const SizedBox(width: 6),
+                        Expanded(
+                          child: Semantics(
+                            selected: profile.appearanceMode == mode,
+                            button: true,
+                            child: _ChoicePill(
+                              key: ValueKey('appearance-${mode.name}'),
+                              label: switch (mode) {
+                                AppearanceMode.system => l10n.themeSystem,
+                                AppearanceMode.light => l10n.themeLight,
+                                AppearanceMode.dark => l10n.themeDark,
+                              },
+                              selected: profile.appearanceMode == mode,
+                              onTap: () => state.setAppearanceMode(mode),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ],
               ),
@@ -566,6 +582,7 @@ class _SettingHeading extends StatelessWidget {
 
 class _ChoicePill extends StatelessWidget {
   const _ChoicePill({
+    super.key,
     required this.label,
     required this.selected,
     this.icon,

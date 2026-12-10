@@ -431,6 +431,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get displaySubtitle => 'Light or dark mode';
 
   @override
+  String get appearance => 'Appearance';
+
+  @override
+  String get themeSystem => 'System';
+
+  @override
   String get themeLight => 'Light';
 
   @override
@@ -785,6 +791,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get gpsOffMapFallback =>
       'GPS is off. The map uses the manual fallback position.';
+
+  @override
+  String get gpsStatusInactive => 'Inactive';
 
   @override
   String get gpsStatusActive => 'Active';

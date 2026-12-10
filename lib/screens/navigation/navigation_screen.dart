@@ -121,12 +121,10 @@ class _NavigationScreenState extends State<NavigationScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final state = AppScope.of(context);
-    final destination =
-        (widget.reservation.destinationName ?? state.destination).trim();
-    _destinationPosition ??=
-        widget.reservation.destinationPosition ?? state.destinationPosition;
-    _destination ??= destination.isEmpty
-        ? context.l10n.demoDestination
+    _destinationPosition = widget.reservation.destinationPosition;
+    final destination = widget.reservation.destinationName?.trim();
+    _destination = destination == null || destination.isEmpty
+        ? context.l10n.finalDestination
         : destination;
     _updateNavigationProgress(state);
     _syncVoiceGuidance(state);
@@ -150,7 +148,7 @@ class _NavigationScreenState extends State<NavigationScreen> {
     final originHadGps =
         state.locationAvailable && state.lastGpsPosition != null;
     final parking = GeoPoint(widget.parking.latitude, widget.parking.longitude);
-    final destination = _destinationPosition!;
+    final destination = _destinationPosition;
 
     setState(() {
       _routingLoading = true;
@@ -169,17 +167,18 @@ class _NavigationScreenState extends State<NavigationScreen> {
         profile: RoutingProfile.auto,
         forceRefresh: forceRefresh,
       ),
-      _requestRoute(
-        origin: parking,
-        destination: destination,
-        profile: RoutingProfile.pedestrian,
-        forceRefresh: forceRefresh,
-      ),
+      if (destination != null)
+        _requestRoute(
+          origin: parking,
+          destination: destination,
+          profile: RoutingProfile.pedestrian,
+          forceRefresh: forceRefresh,
+        ),
     ]);
     if (!mounted || _finished) return;
 
     final driving = results[0];
-    final walking = results[1];
+    final walking = results.length > 1 ? results[1] : const _RouteLoadResult();
     final activeRouteBefore = _walking ? _walkingRoute : _drivingRoute;
     setState(() {
       if (driving.route != null) {
@@ -493,7 +492,11 @@ class _NavigationScreenState extends State<NavigationScreen> {
     if (!mounted) return;
     await _voiceGuidanceService.stop();
     if (!mounted) return;
-    _switchToWalking();
+    if (widget.reservation.destinationPosition != null) {
+      _switchToWalking();
+    } else {
+      _goToTab(context, 0);
+    }
   }
 
   Future<void> _rerouteActiveRoute({required bool automatic}) async {
@@ -807,15 +810,17 @@ class _NavigationScreenState extends State<NavigationScreen> {
                         completed: _walking,
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _LegLabel(
-                        icon: Icons.directions_walk_rounded,
-                        label: l10n.walkLeg,
-                        selected: _walking && !_finished,
-                        completed: _finished,
+                    if (_destinationPosition != null) ...[
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _LegLabel(
+                          icon: Icons.directions_walk_rounded,
+                          label: l10n.walkLeg,
+                          selected: _walking && !_finished,
+                          completed: _finished,
+                        ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
                 const SizedBox(height: 16),
@@ -900,7 +905,7 @@ class _NavigationScreenState extends State<NavigationScreen> {
                         parking.latitude,
                         parking.longitude,
                       ),
-                      destinationPosition: _destinationPosition!,
+                      destinationPosition: _destinationPosition,
                       hasCurrentGpsFix: hasCurrentGpsFix,
                       isWalkingPhase: _walking,
                       drivingRoute: _drivingRoute,
@@ -1080,7 +1085,7 @@ class _NavigationScreenState extends State<NavigationScreen> {
                     ),
                   ),
                   const SizedBox(height: 18),
-                  if (!_walking) ...[
+                  if (!_walking && _destinationPosition != null) ...[
                     Text(
                       _walkingRoute == null
                           ? l10n.walkingRouteUnavailable(_destination!)
@@ -1093,7 +1098,7 @@ class _NavigationScreenState extends State<NavigationScreen> {
                       textAlign: TextAlign.center,
                       style: TextStyle(color: scheme.onSurfaceVariant),
                     ),
-                  ] else
+                  ] else if (_walking)
                     PrimaryButton(
                       key: const Key('destinationReachedButton'),
                       label: l10n.reachedMyDestination,
@@ -1505,6 +1510,32 @@ class _GpsDiagnosticCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final l10n = context.l10n;
     final point = state.locationAvailable ? state.lastGpsPosition : null;
+    final values = [
+      _DiagnosticValue(
+        label: l10n.latitude,
+        value: point?.latitude.toStringAsFixed(6) ?? '--',
+      ),
+      _DiagnosticValue(
+        label: l10n.longitude,
+        value: point?.longitude.toStringAsFixed(6) ?? '--',
+      ),
+      _DiagnosticValue(
+        label: l10n.accuracy,
+        value: state.gpsAccuracyMeters == null
+            ? '--'
+            : l10n.distanceMeters(
+                context.formatDecimal(state.gpsAccuracyMeters!),
+              ),
+      ),
+      _DiagnosticValue(
+        label: l10n.speed,
+        value: state.gpsSpeedMetersPerSecond == null
+            ? '--'
+            : l10n.speedMetersPerSecond(
+                context.formatDecimal(state.gpsSpeedMetersPerSecond!),
+              ),
+      ),
+    ];
     return SurfaceCard(
       key: const Key('gpsDiagnostic'),
       padding: const EdgeInsets.all(14),
@@ -1523,7 +1554,9 @@ class _GpsDiagnosticCard extends StatelessWidget {
                 ),
               ),
               Text(
-                _statusLabel(context, state.gpsStatus),
+                state.batterySavingActive && state.gpsStatus != GpsStatus.active
+                    ? l10n.gpsStatusInactive
+                    : _statusLabel(context, state.gpsStatus),
                 style: TextStyle(
                   color: state.locationAvailable
                       ? scheme.secondary
@@ -1535,42 +1568,40 @@ class _GpsDiagnosticCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 10),
-          Wrap(
-            spacing: 16,
-            runSpacing: 9,
-            children: [
-              _DiagnosticValue(
-                label: l10n.latitude,
-                value: point?.latitude.toStringAsFixed(6) ?? '--',
-              ),
-              _DiagnosticValue(
-                label: l10n.longitude,
-                value: point?.longitude.toStringAsFixed(6) ?? '--',
-              ),
-              _DiagnosticValue(
-                label: l10n.accuracy,
-                value: state.gpsAccuracyMeters == null
-                    ? '--'
-                    : l10n.distanceMeters(
-                        context.formatDecimal(state.gpsAccuracyMeters!),
-                      ),
-              ),
-              _DiagnosticValue(
-                label: l10n.speed,
-                value: state.gpsSpeedMetersPerSecond == null
-                    ? '--'
-                    : l10n.speedMetersPerSecond(
-                        context.formatDecimal(state.gpsSpeedMetersPerSecond!),
-                      ),
-              ),
-              _DiagnosticValue(
-                label: l10n.lastGpsFix,
-                value: state.lastGpsPositionAt == null
-                    ? '--'
-                    : context.formatTimeWithSeconds(state.lastGpsPositionAt!),
-              ),
-            ],
-          ),
+          if (state.batterySavingActive)
+            Column(
+              children: [
+                Row(
+                  children: [
+                    Expanded(child: values[0]),
+                    const SizedBox(width: 16),
+                    Expanded(child: values[1]),
+                  ],
+                ),
+                const SizedBox(height: 9),
+                Row(
+                  children: [
+                    Expanded(child: values[2]),
+                    const SizedBox(width: 16),
+                    Expanded(child: values[3]),
+                  ],
+                ),
+              ],
+            )
+          else
+            Wrap(
+              spacing: 16,
+              runSpacing: 9,
+              children: [
+                ...values,
+                _DiagnosticValue(
+                  label: l10n.lastGpsFix,
+                  value: state.lastGpsPositionAt == null
+                      ? '--'
+                      : context.formatTimeWithSeconds(state.lastGpsPositionAt!),
+                ),
+              ],
+            ),
           if (!state.locationAvailable) ...[
             const SizedBox(height: 10),
             Text(

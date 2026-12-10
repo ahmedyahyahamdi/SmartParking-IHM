@@ -25,7 +25,10 @@ class UserProfileRepository {
       accessibilityNeeds: row['requires_pmr'] == 1,
       maxWalkingDistanceMeters: row['max_walking_distance_meters']! as int,
       notificationsEnabled: row['notifications_enabled'] == 1,
-      darkMode: row['dark_mode'] == 1,
+      appearanceMode: AppearanceMode.values.firstWhere(
+        (mode) => mode.name == row['appearance_mode'],
+        orElse: () => AppearanceMode.system,
+      ),
       batterySavingMode: row['battery_saving_mode'] == 1,
       language: normalizedLanguageCode(row['language']! as String),
     );
@@ -43,7 +46,7 @@ class UserProfileRepository {
         'requires_pmr': profile.accessibilityNeeds ? 1 : 0,
         'max_walking_distance_meters': profile.maxWalkingDistanceMeters,
         'notifications_enabled': profile.notificationsEnabled ? 1 : 0,
-        'dark_mode': profile.darkMode ? 1 : 0,
+        'appearance_mode': profile.appearanceMode.name,
         'battery_saving_mode': profile.batterySavingMode ? 1 : 0,
         'language': normalizedLanguageCode(profile.language),
       },

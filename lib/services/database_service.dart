@@ -10,7 +10,7 @@ class DatabaseService {
       _databasePath = databasePath;
 
   static const databaseName = 'smart_parking.db';
-  static const databaseVersion = 8;
+  static const databaseVersion = 9;
 
   final DatabaseFactory _factory;
   final String? _databasePath;
@@ -219,6 +219,19 @@ class DatabaseService {
         }
       }
     }
+    if (oldVersion < 9) {
+      final columns = (await db.rawQuery(
+        'PRAGMA table_info(user_profiles)',
+      )).map((row) => row['name']).toSet();
+      if (!columns.contains('appearance_mode')) {
+        await db.execute(
+          "ALTER TABLE user_profiles ADD COLUMN appearance_mode TEXT NOT NULL DEFAULT 'system'",
+        );
+        await db.update('user_profiles', {
+          'appearance_mode': 'dark',
+        }, where: 'dark_mode = 1');
+      }
+    }
   }
 
   Future<void> _createSchema(DatabaseExecutor db) async {
@@ -269,6 +282,7 @@ class DatabaseService {
         notifications_enabled INTEGER NOT NULL DEFAULT 1
           CHECK(notifications_enabled IN (0, 1)),
         dark_mode INTEGER NOT NULL DEFAULT 0 CHECK(dark_mode IN (0, 1)),
+        appearance_mode TEXT NOT NULL DEFAULT 'system' CHECK(appearance_mode IN ('system', 'light', 'dark')),
         battery_saving_mode INTEGER NOT NULL DEFAULT 0
           CHECK(battery_saving_mode IN (0, 1)),
         language TEXT NOT NULL DEFAULT 'English (US)'
@@ -323,7 +337,8 @@ class DatabaseService {
       'requires_pmr': profile.accessibilityNeeds ? 1 : 0,
       'max_walking_distance_meters': profile.maxWalkingDistanceMeters,
       'notifications_enabled': profile.notificationsEnabled ? 1 : 0,
-      'dark_mode': profile.darkMode ? 1 : 0,
+      'dark_mode': 0,
+      'appearance_mode': profile.appearanceMode.name,
       'battery_saving_mode': profile.batterySavingMode ? 1 : 0,
       'language': profile.language,
     });

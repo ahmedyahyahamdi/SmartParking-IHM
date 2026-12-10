@@ -830,6 +830,18 @@ abstract class AppLocalizations {
   /// **'Light or dark mode'**
   String get displaySubtitle;
 
+  /// No description provided for @appearance.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance'**
+  String get appearance;
+
+  /// No description provided for @themeSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get themeSystem;
+
   /// No description provided for @themeLight.
   ///
   /// In en, this message translates to:
@@ -1429,6 +1441,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'GPS is off. The map uses the manual fallback position.'**
   String get gpsOffMapFallback;
+
+  /// No description provided for @gpsStatusInactive.
+  ///
+  /// In en, this message translates to:
+  /// **'Inactive'**
+  String get gpsStatusInactive;
 
   /// No description provided for @gpsStatusActive.
   ///

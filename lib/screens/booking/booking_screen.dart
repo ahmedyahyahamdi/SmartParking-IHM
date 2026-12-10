@@ -15,9 +15,14 @@ import '../../widgets/surface_card.dart';
 import '../navigation/navigation_screen.dart';
 
 class BookingScreen extends StatefulWidget {
-  const BookingScreen({super.key, required this.parking});
+  const BookingScreen({
+    super.key,
+    required this.parking,
+    this.includeSearchDestination = false,
+  });
 
   final Parking parking;
+  final bool includeSearchDestination;
 
   @override
   State<BookingScreen> createState() => _BookingScreenState();
@@ -62,6 +67,7 @@ class _BookingScreenState extends State<BookingScreen> {
             parking: widget.parking,
             arrival: _arrival,
             durationHours: _duration,
+            includeSearchDestination: widget.includeSearchDestination,
           );
       if (mounted) setState(() => _reservation = reservation);
     } on StateError {

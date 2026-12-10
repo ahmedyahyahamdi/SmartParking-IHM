@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/localization/localization_extension.dart';
 import 'core/theme/app_theme.dart';
 import 'l10n/app_localizations.dart';
+import 'models/user_profile.dart';
 import 'providers/app_state.dart';
 import 'screens/battery/critical_battery_screen.dart';
 import 'screens/bookings/bookings_screen.dart';
@@ -86,7 +88,12 @@ class _SmartParkingAppState extends State<SmartParkingApp>
           SnackBar(
             content: Row(
               children: [
-                const Icon(Icons.eco_rounded, color: Colors.white),
+                Icon(
+                  Icons.eco_rounded,
+                  color: Theme.of(
+                    navigatorContext,
+                  ).snackBarTheme.contentTextStyle?.color,
+                ),
                 const SizedBox(width: 12),
                 Expanded(child: Text(l10n.batteryAutoEnabledNotice)),
               ],
@@ -153,34 +160,50 @@ class _SmartParkingAppState extends State<SmartParkingApp>
       ],
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
-      themeMode: (state.batterySavingActive || state.profile.darkMode)
-          ? ThemeMode.dark
-          : ThemeMode.light,
+      themeMode: switch (state.profile.appearanceMode) {
+        AppearanceMode.system => ThemeMode.system,
+        AppearanceMode.light => ThemeMode.light,
+        AppearanceMode.dark => ThemeMode.dark,
+      },
       themeAnimationDuration: state.batterySavingActive
           ? Duration.zero
           : const Duration(milliseconds: 200),
       builder: (context, child) {
         final navigator = child ?? const SizedBox.shrink();
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            Positioned.fill(
-              child: TickerMode(
-                enabled: !state.batteryCritical,
-                child: ExcludeSemantics(
-                  excluding: state.batteryCritical,
-                  child: AbsorbPointer(
-                    absorbing: state.batteryCritical,
-                    child: navigator,
+        final theme = Theme.of(context);
+        final dark = theme.brightness == Brightness.dark;
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: SystemUiOverlayStyle(
+            statusBarColor: Colors.transparent,
+            statusBarIconBrightness: dark ? Brightness.light : Brightness.dark,
+            statusBarBrightness: dark ? Brightness.dark : Brightness.light,
+            systemNavigationBarColor: theme.scaffoldBackgroundColor,
+            systemNavigationBarIconBrightness: dark
+                ? Brightness.light
+                : Brightness.dark,
+            systemNavigationBarContrastEnforced: false,
+          ),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Positioned.fill(
+                child: TickerMode(
+                  enabled: !state.batteryCritical,
+                  child: ExcludeSemantics(
+                    excluding: state.batteryCritical,
+                    child: AbsorbPointer(
+                      absorbing: state.batteryCritical,
+                      child: navigator,
+                    ),
                   ),
                 ),
               ),
-            ),
-            if (state.batteryCritical)
-              Positioned.fill(
-                child: CriticalBatteryScreen(level: state.batteryLevel),
-              ),
-          ],
+              if (state.batteryCritical)
+                Positioned.fill(
+                  child: CriticalBatteryScreen(level: state.batteryLevel),
+                ),
+            ],
+          ),
         );
       },
       home: const MainShell(),

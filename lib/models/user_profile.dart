@@ -2,6 +2,8 @@ enum VehicleType { car, motorcycle, van }
 
 enum EvPreference { always, ifAvailable, never }
 
+enum AppearanceMode { system, light, dark }
+
 const supportedLanguageCodes = <String>{'en', 'fr'};
 
 String normalizedLanguageCode(String value) {
@@ -32,7 +34,7 @@ class UserProfile {
     required this.accessibilityNeeds,
     required this.maxWalkingDistanceMeters,
     required this.notificationsEnabled,
-    required this.darkMode,
+    this.appearanceMode = AppearanceMode.system,
     required this.batterySavingMode,
     required this.language,
   });
@@ -46,7 +48,7 @@ class UserProfile {
     accessibilityNeeds: true,
     maxWalkingDistanceMeters: 500,
     notificationsEnabled: true,
-    darkMode: false,
+    appearanceMode: AppearanceMode.system,
     batterySavingMode: false,
     language: 'en',
   );
@@ -59,7 +61,7 @@ class UserProfile {
   final bool accessibilityNeeds;
   final int maxWalkingDistanceMeters;
   final bool notificationsEnabled;
-  final bool darkMode;
+  final AppearanceMode appearanceMode;
   final bool batterySavingMode;
   final String language;
 
@@ -71,7 +73,7 @@ class UserProfile {
     bool? accessibilityNeeds,
     int? maxWalkingDistanceMeters,
     bool? notificationsEnabled,
-    bool? darkMode,
+    AppearanceMode? appearanceMode,
     bool? batterySavingMode,
     String? language,
   }) => UserProfile(
@@ -84,7 +86,7 @@ class UserProfile {
     maxWalkingDistanceMeters:
         maxWalkingDistanceMeters ?? this.maxWalkingDistanceMeters,
     notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
-    darkMode: darkMode ?? this.darkMode,
+    appearanceMode: appearanceMode ?? this.appearanceMode,
     batterySavingMode: batterySavingMode ?? this.batterySavingMode,
     language: normalizedLanguageCode(language ?? this.language),
   );

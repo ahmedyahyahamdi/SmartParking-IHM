@@ -28,7 +28,7 @@ class NavigationMap extends StatefulWidget {
 
   final GeoPoint currentPosition;
   final GeoPoint parkingPosition;
-  final GeoPoint destinationPosition;
+  final GeoPoint? destinationPosition;
   final bool hasCurrentGpsFix;
   final bool isWalkingPhase;
   final NavigationRoute? drivingRoute;
@@ -138,7 +138,8 @@ class _NavigationMapState extends State<NavigationMap> {
     ...?widget.walkingRoute?.points.map(_latLng),
     _latLng(widget.currentPosition),
     _latLng(widget.parkingPosition),
-    _latLng(widget.destinationPosition),
+    if (widget.destinationPosition != null)
+      _latLng(widget.destinationPosition!),
   ];
 
   void _fitRoutes() {
@@ -159,10 +160,9 @@ class _NavigationMapState extends State<NavigationMap> {
     final scheme = theme.colorScheme;
     final l10n = context.l10n;
     final dark = theme.brightness == Brightness.dark;
-    final parkingOverlapsDestination = _samePoint(
-      widget.parkingPosition,
-      widget.destinationPosition,
-    );
+    final parkingOverlapsDestination =
+        widget.destinationPosition != null &&
+        _samePoint(widget.parkingPosition, widget.destinationPosition!);
     final routePolylines = _routePolylines(dark: dark);
 
     return Container(
@@ -264,20 +264,21 @@ class _NavigationMapState extends State<NavigationMap> {
                         semanticLabel: l10n.reservedParking,
                       ),
                     ),
-                    Marker(
-                      point: _latLng(widget.destinationPosition),
-                      width: 56,
-                      height: 56,
-                      alignment: parkingOverlapsDestination
-                          ? const Alignment(-1.1, 0)
-                          : Alignment.center,
-                      child: _MapMarker(
-                        key: const Key('finalDestinationMarker'),
-                        color: const Color(0xFFC62828),
-                        icon: Icons.flag_rounded,
-                        semanticLabel: l10n.finalDestination,
+                    if (widget.destinationPosition != null)
+                      Marker(
+                        point: _latLng(widget.destinationPosition!),
+                        width: 56,
+                        height: 56,
+                        alignment: parkingOverlapsDestination
+                            ? const Alignment(-1.1, 0)
+                            : Alignment.center,
+                        child: _MapMarker(
+                          key: const Key('finalDestinationMarker'),
+                          color: const Color(0xFFC62828),
+                          icon: Icons.flag_rounded,
+                          semanticLabel: l10n.finalDestination,
+                        ),
                       ),
-                    ),
                   ],
                 ),
                 SimpleAttributionLayer.singleLink(
@@ -295,6 +296,7 @@ class _NavigationMapState extends State<NavigationMap> {
               left: 10,
               child: _MapLegend(
                 hasCurrentGpsFix: widget.hasCurrentGpsFix,
+                hasDestination: widget.destinationPosition != null,
                 surfaceColor: scheme.surface.withValues(alpha: .94),
                 foregroundColor: scheme.onSurface,
               ),
@@ -541,11 +543,13 @@ class _MapMarker extends StatelessWidget {
 class _MapLegend extends StatelessWidget {
   const _MapLegend({
     required this.hasCurrentGpsFix,
+    required this.hasDestination,
     required this.surfaceColor,
     required this.foregroundColor,
   });
 
   final bool hasCurrentGpsFix;
+  final bool hasDestination;
   final Color surfaceColor;
   final Color foregroundColor;
 
@@ -576,12 +580,14 @@ class _MapLegend extends StatelessWidget {
             label: context.l10n.reservedParking,
             foregroundColor: foregroundColor,
           ),
-          const SizedBox(height: 4),
-          _LegendItem(
-            color: const Color(0xFFC62828),
-            label: context.l10n.finalDestination,
-            foregroundColor: foregroundColor,
-          ),
+          if (hasDestination) ...[
+            const SizedBox(height: 4),
+            _LegendItem(
+              color: const Color(0xFFC62828),
+              label: context.l10n.finalDestination,
+              foregroundColor: foregroundColor,
+            ),
+          ],
         ],
       ),
     ),

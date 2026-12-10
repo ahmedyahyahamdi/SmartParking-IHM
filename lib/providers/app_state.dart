@@ -563,6 +563,13 @@ class AppState extends ChangeNotifier {
     await _performSearch();
   }
 
+  Future<void> setAppearanceMode(AppearanceMode mode) async {
+    if (profile.appearanceMode == mode) return;
+    profile = profile.copyWith(appearanceMode: mode);
+    notifyListeners();
+    await _profileRepository.save(profile);
+  }
+
   Future<void> setLanguage(String languageCode) async {
     final normalized = normalizedLanguageCode(languageCode);
     if (normalized == this.languageCode) return;
@@ -575,15 +582,18 @@ class AppState extends ChangeNotifier {
     required Parking parking,
     required DateTime arrival,
     required int durationHours,
+    bool includeSearchDestination = true,
   }) async {
+    final hasDestination = includeSearchDestination && destination.isNotEmpty;
     final reservation = await _reservationRepository.create(
       profile: profile,
       parking: parking,
       arrival: arrival,
       durationMinutes: durationHours * 60,
-      ignoreEvForThisReservation: _searchQuery.ignoreEvForThisSearch,
-      destinationPosition: _searchQuery.destination,
-      destinationName: destination.isEmpty ? null : destination,
+      ignoreEvForThisReservation:
+          includeSearchDestination && _searchQuery.ignoreEvForThisSearch,
+      destinationPosition: hasDestination ? _searchQuery.destination : null,
+      destinationName: hasDestination ? destination : null,
     );
     _searchQuery = ParkingSearchQuery(
       currentPosition: _searchQuery.currentPosition,
