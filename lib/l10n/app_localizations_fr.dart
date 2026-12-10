@@ -366,6 +366,15 @@ class AppLocalizationsFr extends AppLocalizations {
   String get bookingConfirmedStatus => 'Confirmée';
 
   @override
+  String get bookingParkedStatus => 'Stationné';
+
+  @override
+  String get bookingNotParkedStatus => 'Non stationné';
+
+  @override
+  String get bookingCancelledStatus => 'Annulée';
+
+  @override
   String get profileSettings => 'Profil et paramètres';
 
   @override

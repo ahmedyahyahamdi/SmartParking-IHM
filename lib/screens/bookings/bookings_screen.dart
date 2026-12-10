@@ -5,6 +5,7 @@ import '../../core/localization/localization_extension.dart';
 import '../../core/localization/parking_localizations.dart';
 import '../../core/utils/formatters.dart';
 import '../../providers/app_state.dart';
+import '../../models/reservation.dart';
 import '../../widgets/app_header.dart';
 import '../../widgets/content_frame.dart';
 import '../../widgets/screen_title.dart';
@@ -88,7 +89,9 @@ class BookingsScreen extends StatelessWidget {
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 14),
                   child: SurfaceCard(
-                    onTap: reservation.hasArrived || parking == null
+                    onTap:
+                        reservation.status != ReservationStatus.confirmed ||
+                            parking == null
                         ? null
                         : () => Navigator.of(context).push(
                             MaterialPageRoute<void>(
@@ -175,9 +178,14 @@ class BookingsScreen extends StatelessWidget {
                                       borderRadius: BorderRadius.circular(99),
                                     ),
                                     child: Text(
-                                      reservation.hasArrived
-                                          ? l10n.bookingArrived
-                                          : l10n.bookingConfirmedStatus,
+                                      switch (reservation.status) {
+                                        ReservationStatus.confirmed =>
+                                          l10n.bookingConfirmedStatus,
+                                        ReservationStatus.parked =>
+                                          l10n.bookingParkedStatus,
+                                        ReservationStatus.cancelled =>
+                                          l10n.bookingCancelledStatus,
+                                      },
                                       style: TextStyle(
                                         color: reservation.hasArrived
                                             ? Theme.of(
@@ -191,10 +199,20 @@ class BookingsScreen extends StatelessWidget {
                                       ),
                                     ),
                                   ),
+                                  if (reservation.status ==
+                                      ReservationStatus.confirmed) ...[
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      l10n.bookingNotParkedStatus,
+                                      style: const TextStyle(fontSize: 12),
+                                    ),
+                                  ],
                                 ],
                               ),
                             ),
-                            if (!reservation.hasArrived && parking != null)
+                            if (reservation.status ==
+                                    ReservationStatus.confirmed &&
+                                parking != null)
                               Icon(
                                 Icons.chevron_right_rounded,
                                 color: Theme.of(

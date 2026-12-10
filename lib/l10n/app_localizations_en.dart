@@ -362,6 +362,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bookingConfirmedStatus => 'Confirmed';
 
   @override
+  String get bookingParkedStatus => 'Parked';
+
+  @override
+  String get bookingNotParkedStatus => 'Not parked';
+
+  @override
+  String get bookingCancelledStatus => 'Cancelled';
+
+  @override
   String get profileSettings => 'Profile & Settings';
 
   @override

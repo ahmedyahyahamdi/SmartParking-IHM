@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:smart_parking/core/theme/app_theme.dart';
 import 'package:smart_parking/l10n/app_localizations.dart';
 import 'package:smart_parking/models/geo_point.dart';
@@ -10,6 +12,7 @@ import 'package:smart_parking/providers/app_state.dart';
 import 'package:smart_parking/screens/navigation/navigation_screen.dart';
 import 'package:smart_parking/services/arrival_sound_player.dart';
 import 'package:smart_parking/services/gps_location_service.dart';
+import 'package:smart_parking/services/routing_service.dart';
 
 import 'test_database.dart';
 
@@ -51,6 +54,12 @@ void main() {
           notifier: state,
           child: MaterialApp(
             theme: AppTheme.light,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: const TextScaler.linear(.8)),
+              child: child!,
+            ),
             locale: const Locale('en'),
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
@@ -71,6 +80,11 @@ void main() {
               parking: parking,
               reservation: reservation,
               arrivalSoundPlayer: sound,
+              routingService: RoutingService(
+                client: MockClient((_) async => http.Response('', 500)),
+                retryDelay: Duration.zero,
+                minimumRequestInterval: Duration.zero,
+              ),
             ),
           ),
         ),
@@ -101,6 +115,7 @@ void main() {
       expect(find.text(parking.name), findsOneWidget);
       expect(find.text("I've parked my car"), findsOneWidget);
       expect(sound.playCount, 1);
+      expect(state.reservations.single.status, ReservationStatus.confirmed);
 
       gps.add(
         GpsLocationEvent.position(
@@ -118,15 +133,14 @@ void main() {
       await tester.tap(find.byKey(const Key('confirmParkingArrivalButton')));
       await tester.pumpAndSettle();
 
-      expect(find.text('Home route'), findsOneWidget);
-      expect(state.selectedTab, 0);
+      expect(find.text('To Your Destination'), findsOneWidget);
       expect(
         state.reservations
             .singleWhere((item) => item.id == reservation.id)
             .status,
-        ReservationStatus.completed,
+        ReservationStatus.parked,
       );
-      expect(sound.disposed, isTrue);
+      expect(sound.disposed, isFalse);
     },
   );
 
@@ -166,6 +180,12 @@ void main() {
           notifier: state,
           child: MaterialApp(
             theme: AppTheme.light,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: const TextScaler.linear(.8)),
+              child: child!,
+            ),
             locale: const Locale('en'),
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
@@ -186,6 +206,11 @@ void main() {
               parking: parking,
               reservation: reservation,
               arrivalSoundPlayer: sound,
+              routingService: RoutingService(
+                client: MockClient((_) async => http.Response('', 500)),
+                retryDelay: Duration.zero,
+                minimumRequestInterval: Duration.zero,
+              ),
             ),
           ),
         ),
@@ -212,6 +237,7 @@ void main() {
       );
       expect(find.text("I've parked my car"), findsOneWidget);
       expect(find.text(parking.name), findsOneWidget);
+      expect(state.reservations.single.status, ReservationStatus.confirmed);
 
       gps.add(
         GpsLocationEvent.position(
@@ -232,15 +258,14 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Home route'), findsOneWidget);
-      expect(state.selectedTab, 0);
+      expect(find.text('To Your Destination'), findsOneWidget);
       expect(
         state.reservations
             .singleWhere((item) => item.id == reservation.id)
             .status,
-        ReservationStatus.completed,
+        ReservationStatus.parked,
       );
-      expect(sound.disposed, isTrue);
+      expect(sound.disposed, isFalse);
     },
   );
 

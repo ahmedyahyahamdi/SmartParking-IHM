@@ -9,7 +9,6 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:smart_parking/core/theme/app_theme.dart';
 import 'package:smart_parking/models/geo_point.dart';
-import 'package:smart_parking/models/reservation.dart';
 import 'package:smart_parking/providers/app_state.dart';
 import 'package:smart_parking/screens/navigation/navigation_screen.dart';
 import 'package:smart_parking/services/gps_location_service.dart';
@@ -100,19 +99,10 @@ void main() {
         minimumRequestInterval: Duration.zero,
       );
       final parking = state.parkings.first;
-      final reservation = Reservation(
-        id: 91,
-        userId: state.profile.id,
-        spotId: 1,
-        parkingId: parking.id,
-        parkingName: parking.name,
-        address: parking.address,
+      final reservation = await state.confirmReservation(
+        parking: parking,
         arrival: DateTime(2027, 1, 25, 10),
-        durationMinutes: 180,
-        spotNumber: 'A-01',
-        totalPrice: parking.pricePerHour * 3,
-        status: ReservationStatus.confirmed,
-        createdAt: DateTime(2026, 11, 29),
+        durationHours: 3,
       );
 
       await tester.pumpWidget(
@@ -181,8 +171,19 @@ void main() {
         hasLength(3),
       );
 
-      await tester.ensureVisible(find.byKey(const Key('arrivedButton')));
-      await tester.tap(find.byKey(const Key('arrivedButton')));
+      expect(find.byKey(const Key('arrivedButton')), findsNothing);
+      gps.add(
+        GpsLocationEvent.position(
+          GpsPositionData(
+            point: GeoPoint(parking.latitude, parking.longitude),
+            accuracyMeters: 3,
+            speedMetersPerSecond: 0,
+            timestamp: DateTime(2026, 12, 2, 12, 3),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirmParkingArrivalButton')));
       await tester.pumpAndSettle();
 
       expect(find.text('400 m'), findsOneWidget);

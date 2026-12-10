@@ -109,7 +109,7 @@ class ParkingRepository {
         AND NOT EXISTS (
           SELECT 1 FROM reservations r
           WHERE r.spot_id = s.id
-            AND r.status = 'confirmed'
+            AND r.status IN ('confirmed', 'parked')
             AND r.arrival_time < ?
             AND (r.arrival_time + r.duration_minutes * 60000) > ?
         )
@@ -152,7 +152,7 @@ class ParkingRepository {
     AND NOT EXISTS (
       SELECT 1 FROM reservations r
       WHERE r.spot_id = $alias.id
-        AND r.status = 'confirmed'
+        AND r.status IN ('confirmed', 'parked')
         AND r.arrival_time < ?
         AND (r.arrival_time + r.duration_minutes * 60000) > ?
     )

@@ -309,14 +309,26 @@ void main() {
       minimumRequestInterval: Duration.zero,
     );
     final parking = fixture.state.parkings[1];
+    final reservation = await fixture.state.confirmReservation(
+      parking: parking,
+      arrival: DateTime(2027, 1, 25, 10),
+      durationHours: 2,
+    );
     await _pumpNavigation(
       tester,
       state: fixture.state,
       parking: parking,
       routingService: service,
+      reservation: reservation,
     );
-    await tester.ensureVisible(find.byKey(const Key('arrivedButton')));
-    await tester.tap(find.byKey(const Key('arrivedButton')));
+    _send(
+      gps,
+      GeoPoint(parking.latitude, parking.longitude),
+      DateTime.utc(2026, 12, 3, 13, 59),
+      speed: 0,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('confirmParkingArrivalButton')));
     await tester.pumpAndSettle();
 
     final start = DateTime.utc(2026, 12, 3, 14);
@@ -360,8 +372,9 @@ Future<void> _pumpNavigation(
   required Parking parking,
   required RoutingService routingService,
   RouteDeviationService? deviationService,
+  Reservation? reservation,
 }) async {
-  final reservation = Reservation(
+  reservation ??= Reservation(
     id: 301,
     userId: state.profile.id,
     spotId: 1,

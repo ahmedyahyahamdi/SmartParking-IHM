@@ -692,6 +692,24 @@ abstract class AppLocalizations {
   /// **'Confirmed'**
   String get bookingConfirmedStatus;
 
+  /// No description provided for @bookingParkedStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Parked'**
+  String get bookingParkedStatus;
+
+  /// No description provided for @bookingNotParkedStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Not parked'**
+  String get bookingNotParkedStatus;
+
+  /// No description provided for @bookingCancelledStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get bookingCancelledStatus;
+
   /// No description provided for @profileSettings.
   ///
   /// In en, this message translates to:

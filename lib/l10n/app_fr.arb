@@ -121,6 +121,9 @@
   "noBookingsMessage": "Trouvez une place à proximité et votre réservation apparaîtra ici.",
   "bookingArrived": "Arrivé",
   "bookingConfirmedStatus": "Confirmée",
+  "bookingParkedStatus": "Stationné",
+  "bookingNotParkedStatus": "Non stationné",
+  "bookingCancelledStatus": "Annulée",
 
   "profileSettings": "Profil et paramètres",
   "premiumMember": "Membre Premium",

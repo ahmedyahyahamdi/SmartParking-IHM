@@ -1,6 +1,7 @@
 import 'package:sqflite/sqflite.dart';
 
 import '../models/parking.dart';
+import '../models/geo_point.dart';
 import '../models/reservation.dart';
 import '../models/user_profile.dart';
 import '../services/database_service.dart';
@@ -34,6 +35,8 @@ class ReservationRepository {
     required int durationMinutes,
     int? preferredSpotId,
     bool ignoreEvForThisReservation = false,
+    GeoPoint? destinationPosition,
+    String? destinationName,
   }) async {
     if (durationMinutes <= 0) {
       throw ArgumentError.value(durationMinutes, 'durationMinutes');
@@ -69,7 +72,7 @@ class ReservationRepository {
           AND NOT EXISTS (
             SELECT 1 FROM reservations r
             WHERE r.spot_id = s.id
-              AND r.status = 'confirmed'
+              AND r.status IN ('confirmed', 'parked')
               AND r.arrival_time < ?
               AND (r.arrival_time + r.duration_minutes * 60000) > ?
           )
@@ -92,6 +95,9 @@ class ReservationRepository {
         'total_price': totalPrice,
         'status': ReservationStatus.confirmed.name,
         'created_at': now.millisecondsSinceEpoch,
+        'destination_latitude': destinationPosition?.latitude,
+        'destination_longitude': destinationPosition?.longitude,
+        'destination_name': destinationName,
       });
 
       if (!arrival.isAfter(now) &&
@@ -117,6 +123,8 @@ class ReservationRepository {
         totalPrice: totalPrice,
         status: ReservationStatus.confirmed,
         createdAt: now,
+        destinationPosition: destinationPosition,
+        destinationName: destinationName,
       );
     });
   }
@@ -139,22 +147,15 @@ class ReservationRepository {
     });
   }
 
-  Future<void> complete(int reservationId) async {
+  Future<void> markParked(int reservationId) async {
     final db = await _databaseService.database;
-    await db.transaction((transaction) async {
-      final reservation = await _getRow(transaction, reservationId);
-      if (reservation == null) return;
-      await transaction.update(
-        'reservations',
-        {'status': ReservationStatus.completed.name},
-        where: 'id = ? AND status = ?',
-        whereArgs: [reservationId, ReservationStatus.confirmed.name],
-      );
-      await _releaseIfNotCurrentlyReserved(
-        transaction,
-        reservation['spot_id']! as int,
-      );
-    });
+    final changed = await db.update(
+      'reservations',
+      {'status': ReservationStatus.parked.name},
+      where: 'id = ? AND status = ?',
+      whereArgs: [reservationId, ReservationStatus.confirmed.name],
+    );
+    if (changed != 1) throw StateError('Reservation is not confirmed.');
   }
 
   Future<Map<String, Object?>?> _getRow(
@@ -180,7 +181,7 @@ class ReservationRepository {
           await transaction.rawQuery(
             '''
             SELECT COUNT(*) FROM reservations
-            WHERE spot_id = ? AND status = 'confirmed'
+            WHERE spot_id = ? AND status IN ('confirmed', 'parked')
               AND arrival_time <= ?
               AND (arrival_time + duration_minutes * 60000) > ?
             ''',
@@ -211,5 +212,14 @@ class ReservationRepository {
     totalPrice: (row['total_price']! as num).toDouble(),
     status: ReservationStatus.values.byName(row['status']! as String),
     createdAt: DateTime.fromMillisecondsSinceEpoch(row['created_at']! as int),
+    destinationPosition:
+        row['destination_latitude'] == null ||
+            row['destination_longitude'] == null
+        ? null
+        : GeoPoint(
+            (row['destination_latitude']! as num).toDouble(),
+            (row['destination_longitude']! as num).toDouble(),
+          ),
+    destinationName: row['destination_name'] as String?,
   );
 }

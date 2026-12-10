@@ -133,6 +133,8 @@ void main() {
     bookingScroll.position.jumpTo(0);
     await tester.pumpAndSettle();
     expect(find.text('Booking Confirmed!'), findsOneWidget);
+    expect(find.text('Confirmed'), findsOneWidget);
+    expect(find.text('Not parked'), findsOneWidget);
 
     await invokePrimaryButton(tester, const Key('startNavigationButton'));
     expect(find.text('To Your Parking'), findsOneWidget);
@@ -146,7 +148,7 @@ void main() {
       navigationScrollable.position.maxScrollExtent,
     );
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('arrivedButton')), findsOneWidget);
+    expect(find.byKey(const Key('arrivedButton')), findsNothing);
   });
 
   testWidgets('GPS ON fills and locks Central Park', (tester) async {

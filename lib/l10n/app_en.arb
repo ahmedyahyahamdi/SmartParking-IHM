@@ -121,6 +121,9 @@
   "noBookingsMessage": "Find a nearby parking space and your reservation will appear here.",
   "bookingArrived": "Arrived",
   "bookingConfirmedStatus": "Confirmed",
+  "bookingParkedStatus": "Parked",
+  "bookingNotParkedStatus": "Not parked",
+  "bookingCancelledStatus": "Cancelled",
 
   "profileSettings": "Profile & Settings",
   "premiumMember": "Premium Member",

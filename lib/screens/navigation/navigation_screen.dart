@@ -64,6 +64,7 @@ class _NavigationScreenState extends State<NavigationScreen> {
   bool _routingLoading = false;
   bool _routesStale = false;
   String? _destination;
+  GeoPoint? _destinationPosition;
   String? _drivingRouteError;
   String? _walkingRouteError;
   GeoPoint? _routeOrigin;
@@ -120,7 +121,10 @@ class _NavigationScreenState extends State<NavigationScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final state = AppScope.of(context);
-    final destination = state.destination.trim();
+    final destination =
+        (widget.reservation.destinationName ?? state.destination).trim();
+    _destinationPosition ??=
+        widget.reservation.destinationPosition ?? state.destinationPosition;
     _destination ??= destination.isEmpty
         ? context.l10n.demoDestination
         : destination;
@@ -146,7 +150,7 @@ class _NavigationScreenState extends State<NavigationScreen> {
     final originHadGps =
         state.locationAvailable && state.lastGpsPosition != null;
     final parking = GeoPoint(widget.parking.latitude, widget.parking.longitude);
-    const destination = DistanceService.demoDestination;
+    final destination = _destinationPosition!;
 
     setState(() {
       _routingLoading = true;
@@ -370,7 +374,8 @@ class _NavigationScreenState extends State<NavigationScreen> {
         if (mounted) _rerouteActiveRoute(automatic: true);
       });
     }
-    if (!tracking.deviationConfirmed &&
+    if (_walking &&
+        !tracking.deviationConfirmed &&
         _progress?.arrived == true &&
         !_arrivalPromptOffered &&
         !_arrivalPromptScheduled) {
@@ -464,11 +469,18 @@ class _NavigationScreenState extends State<NavigationScreen> {
   }
 
   Future<void> _confirmParkingArrival() async {
-    if (_parkingArrivalConfirmationInProgress) return;
+    if (!_parkingArrivalNotified ||
+        _walking ||
+        _parkingArrivalConfirmationInProgress) {
+      return;
+    }
     setState(() => _parkingArrivalConfirmationInProgress = true);
     final state = AppScope.of(context, listen: false);
     try {
-      await state.markArrived(widget.reservation.id);
+      await state.markParked(
+        widget.reservation.id,
+        arrivalThresholdMeters: widget.arrivalThresholdMeters,
+      );
     } on Object {
       if (mounted) {
         setState(() {
@@ -481,7 +493,7 @@ class _NavigationScreenState extends State<NavigationScreen> {
     if (!mounted) return;
     await _voiceGuidanceService.stop();
     if (!mounted) return;
-    _goToTab(context, 0);
+    _switchToWalking();
   }
 
   Future<void> _rerouteActiveRoute({required bool automatic}) async {
@@ -511,7 +523,7 @@ class _NavigationScreenState extends State<NavigationScreen> {
     setState(() {});
     _syncVoiceGuidance(state);
     final destination = walkingAtRequest
-        ? DistanceService.demoDestination
+        ? _destinationPosition!
         : GeoPoint(widget.parking.latitude, widget.parking.longitude);
     final profile = walkingAtRequest
         ? RoutingProfile.pedestrian
@@ -630,21 +642,28 @@ class _NavigationScreenState extends State<NavigationScreen> {
       ),
     );
     if (!mounted || confirmed != true) return;
-    if (walking) {
-      _finishNavigation();
-    } else {
-      _switchToWalking();
-    }
+    if (walking) _finishNavigation();
   }
 
   void _switchToWalking() {
     final state = AppScope.of(context, listen: false);
+
     setState(() {
+      _finished = false;
+      _parkingArrivalAwaitingConfirmation = false;
+      _parkingArrivalConfirmationInProgress = false;
+
       _activeRerouteRequest = null;
       _rerouteRequestSequence++;
+
       _walking = true;
+
       _startActiveRoute(state);
     });
+
+    if (_walkingRoute == null) {
+      _loadRoutes();
+    }
   }
 
   void _finishNavigation() {
@@ -881,7 +900,7 @@ class _NavigationScreenState extends State<NavigationScreen> {
                         parking.latitude,
                         parking.longitude,
                       ),
-                      destinationPosition: DistanceService.demoDestination,
+                      destinationPosition: _destinationPosition!,
                       hasCurrentGpsFix: hasCurrentGpsFix,
                       isWalkingPhase: _walking,
                       drivingRoute: _drivingRoute,
@@ -1062,13 +1081,6 @@ class _NavigationScreenState extends State<NavigationScreen> {
                   ),
                   const SizedBox(height: 18),
                   if (!_walking) ...[
-                    PrimaryButton(
-                      key: const Key('arrivedButton'),
-                      label: l10n.parkedMyCar,
-                      icon: Icons.local_parking_rounded,
-                      onPressed: _switchToWalking,
-                    ),
-                    const SizedBox(height: 10),
                     Text(
                       _walkingRoute == null
                           ? l10n.walkingRouteUnavailable(_destination!)

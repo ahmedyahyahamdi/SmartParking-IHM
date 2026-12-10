@@ -10,7 +10,7 @@ class DatabaseService {
       _databasePath = databasePath;
 
   static const databaseName = 'smart_parking.db';
-  static const databaseVersion = 4;
+  static const databaseVersion = 8;
 
   final DatabaseFactory _factory;
   final String? _databasePath;
@@ -54,7 +54,7 @@ class DatabaseService {
           AND EXISTS (
             SELECT 1 FROM reservations r
             WHERE r.spot_id = parking_spots.id
-              AND r.status = 'confirmed'
+              AND r.status IN ('confirmed', 'parked')
               AND r.arrival_time <= ?
               AND (r.arrival_time + r.duration_minutes * 60000) > ?
           )
@@ -69,7 +69,7 @@ class DatabaseService {
           AND NOT EXISTS (
             SELECT 1 FROM reservations r
             WHERE r.spot_id = parking_spots.id
-              AND r.status = 'confirmed'
+              AND r.status IN ('confirmed', 'parked')
               AND r.arrival_time <= ?
               AND (r.arrival_time + r.duration_minutes * 60000) > ?
           )
@@ -133,6 +133,91 @@ class DatabaseService {
       // disabled, despite the seeded database value being enabled. Preserve
       // that effective behaviour while making the preference reliable.
       await db.update('user_profiles', {'battery_saving_mode': 0});
+    }
+
+    if (oldVersion < 5) {
+      for (final seed in parkingSeeds.where(
+        (seed) => seed.id >= 17 && seed.id <= 22,
+      )) {
+        final existing = await db.query(
+          'parkings',
+          columns: ['id'],
+          where: 'id = ?',
+          whereArgs: [seed.id],
+        );
+        if (existing.isEmpty) await _insertParking(db, seed);
+      }
+    }
+
+    if (oldVersion < 6) {
+      final seed = parkingSeedById(23)!;
+      final existing = await db.query(
+        'parkings',
+        columns: ['id'],
+        where: 'id = ?',
+        whereArgs: [seed.id],
+      );
+      if (existing.isEmpty) await _insertParking(db, seed);
+    }
+
+    if (oldVersion < 7) {
+      await db.execute('''
+        CREATE TABLE reservations_v7 (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          user_id INTEGER NOT NULL,
+          spot_id INTEGER NOT NULL,
+          arrival_time INTEGER NOT NULL,
+          duration_minutes INTEGER NOT NULL CHECK(duration_minutes > 0),
+          total_price REAL NOT NULL CHECK(total_price >= 0),
+          status TEXT NOT NULL CHECK(status IN ('confirmed', 'cancelled', 'parked')),
+          created_at INTEGER NOT NULL,
+          FOREIGN KEY(user_id) REFERENCES user_profiles(id) ON DELETE RESTRICT,
+          FOREIGN KEY(spot_id) REFERENCES parking_spots(id) ON DELETE RESTRICT
+        )
+      ''');
+      await db.execute('''
+        INSERT INTO reservations_v7
+          (id, user_id, spot_id, arrival_time, duration_minutes, total_price, status, created_at)
+        SELECT id, user_id, spot_id, arrival_time, duration_minutes, total_price,
+          CASE WHEN status = 'completed' THEN 'parked' ELSE status END, created_at
+        FROM reservations
+      ''');
+      await db.execute('DROP TABLE reservations');
+      await db.execute('ALTER TABLE reservations_v7 RENAME TO reservations');
+      await db.execute(
+        'CREATE INDEX idx_reservations_spot_schedule ON reservations(spot_id, status, arrival_time)',
+      );
+      await db.execute(
+        'CREATE INDEX idx_reservations_user_status ON reservations(user_id, status)',
+      );
+    }
+    if (oldVersion < 8) {
+      for (final seed in parkingSeeds.where(
+        (seed) => seed.id >= 24 && seed.id <= 29,
+      )) {
+        final existing = await db.query(
+          'parkings',
+          columns: ['id'],
+          where: 'id = ?',
+          whereArgs: [seed.id],
+        );
+        if (existing.isEmpty) await _insertParking(db, seed);
+      }
+    }
+    if (oldVersion < 8) {
+      final columns = (await db.rawQuery(
+        'PRAGMA table_info(reservations)',
+      )).map((row) => row['name']).toSet();
+      for (final column in [
+        'destination_latitude',
+        'destination_longitude',
+        'destination_name',
+      ]) {
+        if (!columns.contains(column)) {
+          final type = column == 'destination_name' ? 'TEXT' : 'REAL';
+          await db.execute('ALTER TABLE reservations ADD COLUMN $column $type');
+        }
+      }
     }
   }
 
@@ -198,8 +283,11 @@ class DatabaseService {
         duration_minutes INTEGER NOT NULL CHECK(duration_minutes > 0),
         total_price REAL NOT NULL CHECK(total_price >= 0),
         status TEXT NOT NULL
-          CHECK(status IN ('confirmed', 'cancelled', 'completed')),
+          CHECK(status IN ('confirmed', 'cancelled', 'parked')),
         created_at INTEGER NOT NULL,
+        destination_latitude REAL,
+        destination_longitude REAL,
+        destination_name TEXT,
         FOREIGN KEY(user_id) REFERENCES user_profiles(id) ON DELETE RESTRICT,
         FOREIGN KEY(spot_id) REFERENCES parking_spots(id) ON DELETE RESTRICT
       )

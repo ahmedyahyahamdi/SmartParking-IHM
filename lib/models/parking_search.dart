@@ -109,6 +109,7 @@ class ParkingSearchResult {
     required this.possibleExpansionRadii,
     required this.constraints,
     required this.alternatives,
+    this.searchIdentity,
   });
 
   final ParkingSearchStatus status;
@@ -118,6 +119,19 @@ class ParkingSearchResult {
   final List<int> possibleExpansionRadii;
   final ParkingSearchConstraints constraints;
   final ParkingSearchAlternatives alternatives;
+  final Object? searchIdentity;
+
+  ParkingSearchResult withParkings(List<Parking> updatedParkings) =>
+      ParkingSearchResult(
+        status: status,
+        parkings: List.unmodifiable(updatedParkings),
+        compatibleSpotCount: compatibleSpotCount,
+        currentRadiusMeters: currentRadiusMeters,
+        possibleExpansionRadii: possibleExpansionRadii,
+        constraints: constraints,
+        alternatives: alternatives,
+        searchIdentity: searchIdentity,
+      );
 
   bool get isSuccess => status == ParkingSearchStatus.success;
 }

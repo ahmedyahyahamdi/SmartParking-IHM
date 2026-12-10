@@ -44,7 +44,7 @@ class _AvailableParkingScreenState extends State<AvailableParkingScreen> {
         state.isSearching ||
         _dialogOpen ||
         result == null ||
-        identical(result, _handledResult)) {
+        identical(result.searchIdentity, _handledResult?.searchIdentity)) {
       return;
     }
 

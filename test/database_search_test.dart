@@ -40,53 +40,56 @@ void main() {
   setUp(() async => fixture = await createTestFixture());
   tearDown(() => fixture.dispose());
 
-  test(
-    'seeds 16 parkings and 780 individual spots with exact availability',
-    () async {
-      final database = await fixture.databaseService.database;
-      final foreignKeys = await database.rawQuery('PRAGMA foreign_keys');
-      expect(foreignKeys.single.values.single, 1);
+  test('seeds parkings and individual spots with exact availability', () async {
+    final database = await fixture.databaseService.database;
+    final foreignKeys = await database.rawQuery('PRAGMA foreign_keys');
+    expect(foreignKeys.single.values.single, 1);
+    expect(
+      await database.rawQuery("PRAGMA foreign_key_list('reservations')"),
+      hasLength(2),
+    );
+    expect(
+      await fixture.parkingRepository.countParkings(),
+      parkingSeeds.length,
+    );
+    expect(
+      await fixture.parkingRepository.countSpots(),
+      parkingSeeds.fold<int>(0, (sum, seed) => sum + seed.totalSpots),
+    );
+
+    final parkings = await fixture.parkingRepository.getActiveParkings(
+      arrival: _arrival,
+      durationMinutes: 180,
+    );
+    for (final seed in parkingSeeds) {
+      final parking = parkings.singleWhere((item) => item.id == seed.id);
+      expect(parking.availableSpots, seed.availableSpots, reason: seed.name);
       expect(
-        await database.rawQuery("PRAGMA foreign_key_list('reservations')"),
-        hasLength(2),
+        parking.availableEvSpots,
+        seed.availableEvSpots,
+        reason: '${seed.name} EV',
       );
-      expect(await fixture.parkingRepository.countParkings(), 16);
-      expect(await fixture.parkingRepository.countSpots(), 780);
-
-      final parkings = await fixture.parkingRepository.getActiveParkings(
-        arrival: _arrival,
-        durationMinutes: 180,
+      expect(
+        parking.availablePmrSpots,
+        seed.availablePmrSpots,
+        reason: '${seed.name} PMR',
       );
-      for (final seed in parkingSeeds) {
-        final parking = parkings.singleWhere((item) => item.id == seed.id);
-        expect(parking.availableSpots, seed.availableSpots, reason: seed.name);
-        expect(
-          parking.availableEvSpots,
-          seed.availableEvSpots,
-          reason: '${seed.name} EV',
-        );
-        expect(
-          parking.availablePmrSpots,
-          seed.availablePmrSpots,
-          reason: '${seed.name} PMR',
-        );
-      }
+    }
 
-      final smartCentral = parkings.singleWhere((parking) => parking.id == 16);
-      expect(smartCentral.name, 'Smart Central');
-      expect(smartCentral.address, 'Centre-ville, Tunis');
-      expect(smartCentral.latitude, 36.800190);
-      expect(smartCentral.longitude, 10.180402);
-      expect(smartCentral.totalSpots, 50);
-      expect(smartCentral.availableSpots, 30);
-      expect(smartCentral.availablePmrSpots, 5);
-      expect(smartCentral.availableEvSpots, 0);
-      expect(smartCentral.pricePerHour, 1);
-      expect(smartCentral.isCovered, isTrue);
-      expect(smartCentral.hasCctv, isTrue);
-      expect(smartCentral.openingHours, '24/7');
-    },
-  );
+    final smartCentral = parkings.singleWhere((parking) => parking.id == 16);
+    expect(smartCentral.name, 'Smart Central');
+    expect(smartCentral.address, 'Centre-ville, Tunis');
+    expect(smartCentral.latitude, 36.800190);
+    expect(smartCentral.longitude, 10.180402);
+    expect(smartCentral.totalSpots, 50);
+    expect(smartCentral.availableSpots, 30);
+    expect(smartCentral.availablePmrSpots, 0);
+    expect(smartCentral.availableEvSpots, 4);
+    expect(smartCentral.pricePerHour, 1);
+    expect(smartCentral.isCovered, isTrue);
+    expect(smartCentral.hasCctv, isTrue);
+    expect(smartCentral.openingHours, '24/7');
+  });
 
   test(
     'version 3 migration adds only Smart Central to an existing database',
@@ -152,15 +155,21 @@ void main() {
         )).single.values.single,
         DatabaseService.databaseVersion,
       );
-      expect(await repository.countParkings(), 16);
-      expect(await repository.countSpots(), 780);
+      expect(await repository.countParkings(), parkingSeeds.length);
+      expect(
+        await repository.countSpots(),
+        parkingSeeds.fold<int>(0, (sum, seed) => sum + seed.totalSpots),
+      );
       expect(smartCentral.name, 'Smart Central');
       expect(smartCentral.availableSpots, 30);
-      expect(smartCentral.availablePmrSpots, 5);
-      expect(smartCentral.availableEvSpots, 0);
+      expect(smartCentral.availablePmrSpots, 0);
+      expect(smartCentral.availableEvSpots, 4);
       expect(smartCentralSpots, hasLength(50));
       expect(smartCentralSpots.where((spot) => spot.isPmr), hasLength(5));
-      expect(smartCentralSpots.where((spot) => spot.hasEvCharging), isEmpty);
+      expect(
+        smartCentralSpots.where((spot) => spot.hasEvCharging),
+        hasLength(4),
+      );
       expect(existingCityCenter.name, 'Existing City Center');
       expect(profile.maxWalkingDistanceMeters, 1000);
     },
@@ -198,48 +207,44 @@ void main() {
     },
   );
 
-  test('normal search returns the six parkings inside 500 meters', () async {
-    final result = await fixture.searchService.search(_query());
+  test(
+    'normal search uses the destination coordinates within 500 meters',
+    () async {
+      final result = await fixture.searchService.search(_query());
 
-    expect(result.status, ParkingSearchStatus.success);
-    expect(result.currentRadiusMeters, 500);
-    expect(result.parkings.map((parking) => parking.name), [
-      'Smart Central',
-      'City Center',
-      'Central Station',
-      'Medina',
-      'Avenue',
-      'Municipal',
-    ]);
-    expect(
-      result.parkings.every((parking) => parking.walkingDistanceMeters <= 500),
-      isTrue,
-    );
-  });
+      expect(result.status, ParkingSearchStatus.success);
+      expect(result.currentRadiusMeters, 500);
+      expect(result.parkings.map((parking) => parking.name), [
+        'City Center',
+        'Centre Access',
+        'Smart Central',
+        'Barcelone Recharge',
+        'Marine Access',
+      ]);
+      expect(
+        result.parkings.every(
+          (parking) => parking.walkingDistanceMeters <= 500,
+        ),
+        isTrue,
+      );
+    },
+  );
 
-  test('search always uses the fixed demo destination coordinates', () async {
+  test('search uses the requested destination coordinates', () async {
     final demoResult = await fixture.searchService.search(_query());
     final arbitraryResult = await fixture.searchService.search(
       _query(destination: const GeoPoint(48.8566, 2.3522)),
     );
 
-    expect(
-      arbitraryResult.parkings.map((parking) => parking.id),
-      demoResult.parkings.map((parking) => parking.id),
-    );
-    for (var index = 0; index < demoResult.parkings.length; index++) {
-      expect(
-        arbitraryResult.parkings[index].walkingDistanceMeters,
-        demoResult.parkings[index].walkingDistanceMeters,
-      );
-      expect(
-        arbitraryResult.parkings[index].walkingDurationSeconds,
-        demoResult.parkings[index].walkingDurationSeconds,
-      );
-    }
+    expect(demoResult.parkings, isNotEmpty);
+    expect(arbitraryResult.parkings, isEmpty);
   });
 
   test('mandatory EV search has no result inside 500 meters', () async {
+    final database = await fixture.databaseService.database;
+    await database.rawUpdate(
+      "UPDATE parking_spots SET status = 'occupied' WHERE has_ev_charging = 1",
+    );
     final result = await fixture.searchService.search(
       _query(evPreference: EvPreference.always),
     );
@@ -271,7 +276,10 @@ void main() {
     );
 
     expect(result.status, ParkingSearchStatus.success);
-    expect(result.parkings.map((parking) => parking.name), ['Smart Central']);
+    expect(result.parkings.map((parking) => parking.name), [
+      'Centre Access',
+      'Marine Access',
+    ]);
     expect(
       result.parkings.every((parking) => parking.availablePmrSpots > 0),
       isTrue,
@@ -304,6 +312,10 @@ void main() {
   });
 
   test('reports NO_COMPATIBLE_SPOT when EV and PMR exist separately', () async {
+    final database = await fixture.databaseService.database;
+    await database.rawUpdate(
+      "UPDATE parking_spots SET status = 'occupied' WHERE is_pmr = 1 AND has_ev_charging = 1",
+    );
     final result = await fixture.searchService.search(
       _query(radius: 800, evPreference: EvPreference.always, requiresPmr: true),
     );
@@ -376,7 +388,7 @@ void main() {
       durationMinutes: 180,
     )).singleWhere((parking) => parking.id == 16);
     final first = await fixture.reservationRepository.create(
-      profile: fixture.state.profile,
+      profile: fixture.state.profile.copyWith(accessibilityNeeds: false),
       parking: parking,
       arrival: _arrival,
       durationMinutes: 180,
@@ -384,7 +396,7 @@ void main() {
 
     await expectLater(
       fixture.reservationRepository.create(
-        profile: fixture.state.profile,
+        profile: fixture.state.profile.copyWith(accessibilityNeeds: false),
         parking: parking,
         arrival: _arrival.add(const Duration(minutes: 30)),
         durationMinutes: 60,
@@ -462,7 +474,10 @@ void main() {
         durationMinutes: 60,
       )).singleWhere((parking) => parking.id == 16);
       await firstReservations.create(
-        profile: profile.copyWith(vehicleType: VehicleType.car),
+        profile: profile.copyWith(
+          vehicleType: VehicleType.car,
+          accessibilityNeeds: false,
+        ),
         parking: parking,
         arrival: _arrival,
         durationMinutes: 60,
@@ -482,7 +497,10 @@ void main() {
       expect(reopenedProfile.vehicleType, VehicleType.van);
       expect(reopenedProfile.maxWalkingDistanceMeters, 1000);
       expect(reopenedReservations, hasLength(1));
-      expect(await ParkingRepository(reopenedDatabase).countParkings(), 16);
+      expect(
+        await ParkingRepository(reopenedDatabase).countParkings(),
+        parkingSeeds.length,
+      );
       await reopenedDatabase.close();
       await tempDirectory.delete(recursive: true);
     },

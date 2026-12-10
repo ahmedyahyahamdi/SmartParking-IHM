@@ -26,7 +26,11 @@ class ParkingSearchService {
 
     for (final parking in baseParkings) {
       final enriched = withDistanceMetrics(parking, query);
-      if (enriched.walkingDistanceMeters > query.maxWalkingDistanceMeters) {
+      final distanceToDestination = _distanceService.distanceMetersBetween(
+        query.destination,
+        GeoPoint(parking.latitude, parking.longitude),
+      );
+      if (distanceToDestination > query.maxWalkingDistanceMeters) {
         continue;
       }
       parkingsInRadius.add(enriched);
@@ -103,6 +107,7 @@ class ParkingSearchService {
 
     return ParkingSearchResult(
       status: status,
+      searchIdentity: Object(),
       parkings: List.unmodifiable(results),
       compatibleSpotCount: compatibleSpotCount,
       currentRadiusMeters: query.maxWalkingDistanceMeters,
@@ -128,15 +133,20 @@ class ParkingSearchService {
   }
 
   Parking withDistanceMetrics(Parking parking, ParkingSearchQuery query) {
-    // The user-entered destination is a display label only in this demo.
     final distance = _distanceService.calculate(
       currentPosition: query.currentPosition,
-      destination: DistanceService.demoDestination,
+      destination: query.destination,
       parking: parking,
     );
+    final destinationDistance = _distanceService
+        .distanceMetersBetween(
+          query.destination,
+          GeoPoint(parking.latitude, parking.longitude),
+        )
+        .round();
     return parking.copyWith(
-      walkingDistanceMeters: distance.walkingDistanceMeters,
-      walkingDurationSeconds: distance.walkingDurationSeconds,
+      walkingDistanceMeters: destinationDistance,
+      walkingDurationSeconds: (destinationDistance / 1.3).round(),
       drivingDistanceMeters: distance.drivingDistanceMeters,
       drivingDurationSeconds: distance.drivingDurationSeconds,
       distancesEstimated: distance.isEstimated,
@@ -185,8 +195,8 @@ class ParkingSearchService {
       ParkingSort.walkingDistance => a.walkingDistanceMeters.compareTo(
         b.walkingDistanceMeters,
       ),
-      ParkingSort.drivingDistance => a.drivingDistanceMeters.compareTo(
-        b.drivingDistanceMeters,
+      ParkingSort.drivingDistance => a.walkingDistanceMeters.compareTo(
+        b.walkingDistanceMeters,
       ),
       ParkingSort.price => a.pricePerHour.compareTo(b.pricePerHour),
     };

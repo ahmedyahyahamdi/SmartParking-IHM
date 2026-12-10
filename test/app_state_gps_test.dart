@@ -66,6 +66,66 @@ void main() {
     expect(state.lastGpsPosition!.latitude, 36.801234);
   });
 
+  test(
+    'GPS updates user distance without changing destination search results',
+    () async {
+      final source = _FakeGpsLocationSource();
+      final fixture = await createTestFixture(gpsLocationSource: source);
+      addTearDown(fixture.dispose);
+      final state = fixture.state;
+      await state.updateProfile(
+        state.profile.copyWith(accessibilityNeeds: false),
+      );
+      await state.searchDestination(
+        'destination',
+        destinationPosition: const GeoPoint(36.8008, 10.1801),
+      );
+      final initialIds = state.parkings.map((p) => p.id).toList();
+      final initialWalking = state.parkings
+          .map((p) => p.walkingDistanceMeters)
+          .toList();
+      expect(initialIds, isNotEmpty);
+      await state.setGpsEnabled(true);
+      List<int>? previousDriving;
+      for (final point in [
+        const GeoPoint(36.82, 10.20),
+        const GeoPoint(36.85, 10.25),
+      ]) {
+        source.add(
+          GpsLocationEvent.position(
+            GpsPositionData(
+              point: point,
+              accuracyMeters: 3,
+              speedMetersPerSecond: 0,
+              timestamp: DateTime.now(),
+            ),
+          ),
+        );
+        expect(state.parkings.map((p) => p.id).toList(), initialIds);
+        expect(
+          state.parkings.map((p) => p.walkingDistanceMeters).toList(),
+          initialWalking,
+        );
+        expect(
+          state.lastSearchResult!.parkings.map((p) => p.id).toList(),
+          initialIds,
+        );
+        final driving = state.parkings
+            .map((p) => p.drivingDistanceMeters)
+            .toList();
+        if (previousDriving != null) expect(driving, isNot(previousDriving));
+        previousDriving = driving;
+      }
+      await state.expandSearch(1000);
+      expect(state.parkings.map((p) => p.id), containsAll(initialIds));
+      await state.searchDestination(
+        'other',
+        destinationPosition: const GeoPoint(48.8566, 2.3522),
+      );
+      expect(state.parkings, isEmpty);
+    },
+  );
+
   testWidgets('Navigation diagnostic refreshes when a GPS position arrives', (
     tester,
   ) async {

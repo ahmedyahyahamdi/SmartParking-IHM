@@ -14,6 +14,7 @@ import '../services/battery_level_source.dart';
 import '../services/distance_service.dart';
 import '../services/gps_location_service.dart';
 import '../services/parking_search_service.dart';
+import '../services/simulated_location_service.dart';
 
 enum ParkingFilter { closest, cheapest, ev, accessible }
 
@@ -295,6 +296,8 @@ class AppState extends ChangeNotifier {
       if (_initialized) {
         _searchQuery = _searchQuery.copyWith(currentPosition: position.point);
         _recalculateExploreDistances(position.point);
+        _refreshSearchDistances();
+        _refreshReservationParkingDistances();
       }
       if (_activateExploreClosestWhenLocationAvailable) {
         _activateExploreClosestWhenLocationAvailable = false;
@@ -401,17 +404,23 @@ class AppState extends ChangeNotifier {
     return sorted.first;
   }
 
+  GeoPoint get destinationPosition => _searchQuery.destination;
+
   int get currentSearchRadius =>
       lastSearchResult?.currentRadiusMeters ?? profile.maxWalkingDistanceMeters;
 
   Future<void> searchDestination(
     String value, {
     GeoPoint? currentPosition,
+    GeoPoint? destinationPosition,
   }) async {
     destination = value.trim();
     _searchQuery = _searchQuery.copyWith(
       currentPosition: currentPosition ?? effectiveCurrentPosition,
-      destination: DistanceService.demoDestination,
+      destination:
+          destinationPosition ??
+          const SimulatedLocationService().resolveDestination(value) ??
+          DistanceService.demoDestination,
       maxWalkingDistanceMeters: profile.maxWalkingDistanceMeters,
       ignoreEvForThisSearch: false,
     );
@@ -573,6 +582,8 @@ class AppState extends ChangeNotifier {
       arrival: arrival,
       durationMinutes: durationHours * 60,
       ignoreEvForThisReservation: _searchQuery.ignoreEvForThisSearch,
+      destinationPosition: _searchQuery.destination,
+      destinationName: destination.isEmpty ? null : destination,
     );
     _searchQuery = ParkingSearchQuery(
       currentPosition: _searchQuery.currentPosition,
@@ -592,8 +603,33 @@ class AppState extends ChangeNotifier {
     return reservation;
   }
 
-  Future<void> markArrived(int reservationId) async {
-    await _reservationRepository.complete(reservationId);
+  Future<void> markParked(
+    int reservationId, {
+    double arrivalThresholdMeters = 15,
+  }) async {
+    final reservation = reservations
+        .where((item) => item.id == reservationId)
+        .firstOrNull;
+    final parking = reservation == null
+        ? null
+        : _reservationParkings[reservation.id];
+    final point = lastGpsPosition;
+    if (reservation == null ||
+        reservation.status != ReservationStatus.confirmed ||
+        parking == null ||
+        !gpsEnabled ||
+        !locationAvailable ||
+        point == null ||
+        !arrivalThresholdMeters.isFinite ||
+        arrivalThresholdMeters <= 0 ||
+        DistanceService().distanceMetersBetween(
+              point,
+              GeoPoint(parking.latitude, parking.longitude),
+            ) >
+            arrivalThresholdMeters) {
+      throw StateError('Parking arrival has not been confirmed by GPS.');
+    }
+    await _reservationRepository.markParked(reservationId);
     await _refreshReservations();
     await _performSearch();
     await refreshExploreParkings();
@@ -610,10 +646,24 @@ class AppState extends ChangeNotifier {
     isSearching = true;
     if (notify) notifyListeners();
     lastSearchResult = await _searchService.search(_searchQuery);
-    parkings = lastSearchResult!.parkings;
+    _refreshSearchDistances();
     _refreshReservationParkingDistances();
     isSearching = false;
     if (notify) notifyListeners();
+  }
+
+  void _refreshSearchDistances() {
+    final result = lastSearchResult;
+    if (result == null) return;
+    lastSearchResult = result.withParkings(
+      result.parkings
+          .map(
+            (parking) =>
+                _searchService.withDistanceMetrics(parking, _searchQuery),
+          )
+          .toList(growable: false),
+    );
+    parkings = lastSearchResult!.parkings;
   }
 
   Future<void> _refreshReservations() async {

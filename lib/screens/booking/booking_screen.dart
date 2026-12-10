@@ -82,7 +82,14 @@ class _BookingScreenState extends State<BookingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final confirmed = _reservation != null;
+    final state = AppScope.of(context);
+    final currentReservation = _reservation == null
+        ? null
+        : state.reservations
+                  .where((item) => item.id == _reservation!.id)
+                  .firstOrNull ??
+              _reservation;
+    final confirmed = currentReservation != null;
     final total = widget.parking.pricePerHour * _duration;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
@@ -247,6 +254,22 @@ class _BookingScreenState extends State<BookingScreen> {
                     ),
                     if (confirmed)
                       _BookingRow(
+                        icon: Icons.info_outline_rounded,
+                        label: switch (currentReservation.status) {
+                          ReservationStatus.confirmed =>
+                            l10n.bookingConfirmedStatus,
+                          ReservationStatus.parked => l10n.bookingParkedStatus,
+                          ReservationStatus.cancelled =>
+                            l10n.bookingCancelledStatus,
+                        },
+                        value:
+                            currentReservation.status ==
+                                ReservationStatus.confirmed
+                            ? l10n.bookingNotParkedStatus
+                            : '',
+                      ),
+                    if (confirmed)
+                      _BookingRow(
                         icon: Icons.directions_car_outlined,
                         label: l10n.spotNumber,
                         trailing: Container(
@@ -353,14 +376,17 @@ class _BookingScreenState extends State<BookingScreen> {
                   label: l10n.startNavigation,
                   icon: Icons.navigation_rounded,
                   green: true,
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => NavigationScreen(
-                        parking: widget.parking,
-                        reservation: _reservation!,
-                      ),
-                    ),
-                  ),
+                  onPressed:
+                      currentReservation.status != ReservationStatus.confirmed
+                      ? null
+                      : () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => NavigationScreen(
+                              parking: widget.parking,
+                              reservation: currentReservation,
+                            ),
+                          ),
+                        ),
                 ),
             ],
           ),

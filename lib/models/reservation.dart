@@ -1,4 +1,6 @@
-enum ReservationStatus { confirmed, cancelled, completed }
+import 'geo_point.dart';
+
+enum ReservationStatus { confirmed, cancelled, parked }
 
 class Reservation {
   const Reservation({
@@ -14,6 +16,8 @@ class Reservation {
     required this.totalPrice,
     required this.status,
     required this.createdAt,
+    this.destinationPosition,
+    this.destinationName,
   });
 
   final int id;
@@ -28,9 +32,11 @@ class Reservation {
   final double totalPrice;
   final ReservationStatus status;
   final DateTime createdAt;
+  final GeoPoint? destinationPosition;
+  final String? destinationName;
 
   int get durationHours => (durationMinutes / 60).ceil();
-  bool get hasArrived => status == ReservationStatus.completed;
+  bool get hasArrived => status == ReservationStatus.parked;
 
   Reservation copyWith({ReservationStatus? status}) => Reservation(
     id: id,
@@ -45,5 +51,7 @@ class Reservation {
     totalPrice: totalPrice,
     status: status ?? this.status,
     createdAt: createdAt,
+    destinationPosition: destinationPosition,
+    destinationName: destinationName,
   );
 }
